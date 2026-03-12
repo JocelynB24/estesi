@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Memorama VR A-Frame</title>
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+</head>
+
+<body>
+
+<a-scene vr-mode-ui="enabled: true">
+
+<a-assets>
+
+  <!-- Audios -->
+  <audio id="bgMusic" src="audio.mp3"></audio>
+  <audio id="winSound" src="win.mp3"></audio>
+
+  <!-- Imagen trasera -->
+  <img id="back" src="imas.jpg">
+
+  <!-- Cartas -->
+  <img id="i1" src="Captura1.PNG">
+  <img id="i2" src="Captura2.PNG">
+  <img id="i3" src="Captura3.PNG">
+  <img id="i4" src="Captura4.PNG">
+  <img id="i5" src="Captura5.PNG">
+  <img id="i6" src="Captura6.PNG">
+  <img id="i7" src="Captura7.PNG">
+  <img id="i8" src="Captura8.PNG">
+
+</a-assets>
+
+<!-- Cámara -->
+<a-entity position="0 -3 5">
+  <a-camera>
+
+    <a-cursor
+      fuse="true"
+      fuse-timeout="3000"
+      material="color:black;shader:flat"
+      geometry="primitive:ring;radiusInner:0.01;radiusOuter:0.02"
+
+      animation__fusing="
+      property: scale;
+      startEvents: fusing;
+      dur:3000;
+      from:1 1 1;
+      to:1.6 1.6 1.6"
+
+      animation__mouseleave="
+      property: scale;
+      startEvents: mouseleave;
+      dur:200;
+      to:1 1 1">
+    </a-cursor>
+
+  </a-camera>
+</a-entity>
+
+<!-- Score -->
+<a-text
+id="score"
+value="Aciertos: 0  Fallos: 0"
+position="0 3 -2"
+align="center"
+color="black"
+width="10">
+</a-text>
+
+<a-light type="ambient" intensity="1"></a-light>
+
+</a-scene>
+
+<script>
+
+// Cartas
+const imgs=[
+"#i1","#i1",
+"#i2","#i2",
+"#i3","#i3",
+"#i4","#i4",
+"#i5","#i5",
+"#i6","#i6",
+"#i7","#i7",
+"#i8","#i8"
+];
+
+let first=null;
+let second=null;
+let lock=false;
+let correct=0;
+let wrong=0;
+let pairs=0;
+
+const scene=document.querySelector("a-scene");
+const score=document.querySelector("#score");
+
+// Audios
+const bgMusic=document.querySelector("#bgMusic");
+const winSound=document.querySelector("#winSound");
+
+let musicStarted=false;
+
+
+// Mezclar cartas
+function shuffle(a){
+for(let i=a.length-1;i>0;i--){
+let j=Math.floor(Math.random()*(i+1));
+[a[i],a[j]]=[a[j],a[i]];
+}
+}
+
+shuffle(imgs);
+
+
+// Actualizar marcador
+function updateScore(){
+score.setAttribute("value",`Aciertos: ${correct}  Fallos: ${wrong}`);
+}
+
+
+// Crear cartas
+function createCards(){
+
+scene.querySelectorAll(".card").forEach(e=>e.remove());
+
+imgs.forEach((img,index)=>{
+
+let card=document.createElement("a-entity");
+
+card.classList.add("card","clickable");
+
+let spacing=2;
+
+let col=index%4;
+let row=Math.floor(index/4);
+
+let x=(col-1.5)*spacing;
+let y=2-(row*spacing);
+let z=-3;
+
+card.setAttribute("position",`${x} ${y} ${z}`);
+card.setAttribute("rotation","0 0 0");
+
+card.dataset.img=img;
+card.dataset.open="false";
+
+
+// Cara frontal
+let front=document.createElement("a-plane");
+
+front.setAttribute("width","1.9");
+front.setAttribute("height","1.9");
+front.setAttribute("material","src",img);
+front.setAttribute("rotation","0 180 0");
+
+
+// Cara trasera
+let back=document.createElement("a-plane");
+
+back.setAttribute("width","1.9");
+back.setAttribute("height","1.9");
+back.setAttribute("material","src","#back");
+
+card.appendChild(front);
+card.appendChild(back);
+
+
+// Evento al mirar la carta
+card.addEventListener("click",()=>{
+
+// iniciar musica al primer movimiento
+if(!musicStarted){
+
+bgMusic.loop=true;
+bgMusic.volume=0.5;
+bgMusic.play();
+
+musicStarted=true;
+
+}
+
+if(lock) return;
+
+if(card.dataset.open==="true") return;
+
+flip(card);
+
+if(!first){
+
+first=card;
+return;
+
+}
+
+second=card;
+
+check();
+
+});
+
+
+scene.appendChild(card);
+
+});
+
+}
+
+
+// Animación voltear
+function flip(card){
+
+card.dataset.open="true";
+
+card.setAttribute(
+"animation",
+"property: rotation; to: 0 180 0; dur:500; easing:easeInOutQuad"
+);
+
+}
+
+
+// Volver a cerrar
+function unflip(card){
+
+card.dataset.open="false";
+
+card.setAttribute(
+"animation",
+"property: rotation; to: 0 0 0; dur:500; easing:easeInOutQuad"
+);
+
+}
+
+
+// Revisar pares
+function check(){
+
+if(first.dataset.img===second.dataset.img){
+
+correct++;
+pairs++;
+
+first=null;
+second=null;
+
+updateScore();
+
+// ganar juego
+if(pairs===8){
+
+winSound.play();
+
+setTimeout(resetGame,2000);
+
+}
+
+}else{
+
+wrong++;
+
+updateScore();
+
+lock=true;
+
+setTimeout(()=>{
+
+unflip(first);
+unflip(second);
+
+first=null;
+second=null;
+
+lock=false;
+
+},1200);
+
+}
+
+}
+
+
+// Reiniciar juego
+function resetGame(){
+
+pairs=0;
+
+first=null;
+second=null;
+
+let cards=document.querySelectorAll(".card");
+
+cards.forEach(c=>{
+
+unflip(c);
+
+});
+
+setTimeout(()=>{
+
+shuffle(imgs);
+
+createCards();
+
+},1200);
+
+}
+
+
+createCards();
+
+</script>
+
+</body>
+</html>
